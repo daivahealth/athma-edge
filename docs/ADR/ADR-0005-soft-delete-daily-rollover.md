@@ -14,8 +14,8 @@ Use soft status fields on patient records:
 | Field | Type | Purpose |
 |-------|------|---------|
 | `is_active` | BOOLEAN | Current active status (default true) |
-| `active_from` | TIMESTAMP | When the record became active |
-| `active_until` | TIMESTAMP | When the record was deactivated |
+| `active_from` | TIMESTAMPTZ | When the record became active |
+| `active_until` | TIMESTAMPTZ | When the record was deactivated |
 | `business_date` | DATE | The business day this record belongs to |
 
 Daily rollover rules (triggered by n8n Active Patient Sync workflow):

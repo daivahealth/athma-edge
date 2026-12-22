@@ -15,6 +15,7 @@ Documentation entrypoint for the Athma Edge BCP (Business Continuity Plan) appli
 - [ADR-0003: n8n Sync Strategy](ADR/ADR-0003-n8n-sync-strategy.md)
 - [ADR-0004: External ID Strategy](ADR/ADR-0004-external-id-strategy.md)
 - [ADR-0005: Soft Delete & Daily Rollover](ADR/ADR-0005-soft-delete-daily-rollover.md)
+- [ADR-0006: Timezone-Aware Timestamps](ADR/ADR-0006-timezone-aware-timestamps.md)
 
 ### API Contracts
 - [API Overview](api/README.md) — auth patterns, base URL, role matrix

@@ -2,6 +2,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Overrides postgresql.conf's baked-in timezone (set at initdb, normally
+    # UTC) so now()/CURRENT_TIMESTAMP match n8n's TZ/GENERIC_TIMEZONE instead
+    # of silently disagreeing by the UTC offset.
+    command: postgres -c timezone=${TZ:-Asia/Kolkata}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bcpuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}

@@ -2,6 +2,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Overrides postgresql.conf's baked-in timezone (set at initdb, normally
+    # UTC) so now()/CURRENT_TIMESTAMP match n8n's TZ/GENERIC_TIMEZONE instead
+    # of silently disagreeing by the UTC offset.
+    command: postgres -c timezone=${TZ:-Asia/Kolkata}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bcpuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
@@ -47,6 +51,11 @@ services:
       N8N_BASIC_AUTH_ACTIVE: 'true'
       N8N_BASIC_AUTH_USER: ${N8N_USER:-admin}
       N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:?N8N_PASSWORD must be set}
+      # Schedule/cron triggers fire in GENERIC_TIMEZONE. n8n defaults to
+      # America/New_York, which silently shifts every cron by hours. Also
+      # keeps DateTime.now() here in step with postgres's timezone override.
+      GENERIC_TIMEZONE: ${TZ:-Asia/Kolkata}
+      TZ: ${TZ:-Asia/Kolkata}
       # n8n blocks file-system nodes (Read/Write Files from Disk, etc.) outside
       # this allow-list by default; without it, writes to /data/pdfs fail with
       # "Access to the file is not allowed".

@@ -57,6 +57,12 @@ See `.env.example` at the project root. Key variables:
 - `NODE_FUNCTION_ALLOW_BUILTIN` — fixed at `fs,path`; n8n's Code node sandboxes `require()` by default, and several workflows (Step 6, Step 11) need these built-ins to read/write/delete PDFs directly
 - `TZ` — site timezone, defaults to `Asia/Kolkata`. Drives the n8n container clock and
   `GENERIC_TIMEZONE`, which is what n8n cron/schedule triggers are evaluated against.
+  The same `TZ` also overrides postgres's server-side `timezone` GUC (via `command: postgres -c timezone=...`),
+  so `now()`/`CURRENT_TIMESTAMP` in Postgres agree with n8n's `DateTime.now()` instead of
+  Postgres silently staying on UTC (its default) while n8n reports local time.
+  All date-time columns are `TIMESTAMPTZ`, so offset-less values n8n writes are resolved in this
+  zone and the API returns correct instants in any site timezone ([ADR-0006](../ADR/ADR-0006-timezone-aware-timestamps.md)).
+  Changing `TZ` on an existing site is safe for stored data. Only new offset-less writes are affected.
   See [N8N-WORKFLOWS.md](N8N-WORKFLOWS.md) — leaving it unset makes every scheduled
   sync fire at the wrong local time with no error in the logs.
 

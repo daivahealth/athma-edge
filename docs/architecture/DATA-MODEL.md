@@ -9,6 +9,7 @@ Complete database schema reference for Athma Edge. All tables live in a single P
 - Every table includes `tenant_id` for multi-tenant scoping
 - JSONB for semi-structured clinical data (vitals, medications, investigations)
 - BIGSERIAL for internal primary keys
+- All date-time columns are `TIMESTAMPTZ(6)` (never naive `TIMESTAMP`); offset-less values written by n8n are resolved in the site `TZ`. Date-only columns (`date_of_birth`, `business_date`) stay `DATE`. See [ADR-0006](../ADR/ADR-0006-timezone-aware-timestamps.md)
 
 ## Tables
 
@@ -40,17 +41,17 @@ Active patient census and patient search table.
 | bed_number | VARCHAR(50) | YES | | |
 | consultant_id | VARCHAR(100) | YES | | |
 | consultant_name | VARCHAR(255) | YES | | |
-| admission_datetime | TIMESTAMP | YES | | |
-| visit_start_datetime | TIMESTAMP | YES | | |
-| discharge_datetime | TIMESTAMP | YES | | |
+| admission_datetime | TIMESTAMPTZ | YES | | |
+| visit_start_datetime | TIMESTAMPTZ | YES | | |
+| discharge_datetime | TIMESTAMPTZ | YES | | |
 | is_mlc | BOOLEAN | NO | false | Medico-Legal Case flag |
 | is_active | BOOLEAN | NO | true | |
-| active_from | TIMESTAMP | YES | | |
-| active_until | TIMESTAMP | YES | | |
-| last_seen_in_source_at | TIMESTAMP | YES | | Last time seen in source HIS |
-| last_synced_at | TIMESTAMP | NO | | Last sync timestamp |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| active_from | TIMESTAMPTZ | YES | | |
+| active_until | TIMESTAMPTZ | YES | | |
+| last_seen_in_source_at | TIMESTAMPTZ | YES | | Last time seen in source HIS |
+| last_synced_at | TIMESTAMPTZ | NO | | Last sync timestamp |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **Constraints:**
 - CHECK: `care_setting` IN ('INPATIENT', 'OUTPATIENT', 'DAYCARE', 'EMERGENCY')
@@ -91,10 +92,10 @@ Lean clinical continuity profile per patient. Not a full EMR — just enough for
 | pending_investigations | JSONB | YES | | |
 | critical_results | TEXT | YES | | |
 | handover_notes | TEXT | YES | | |
-| last_clinical_update_at | TIMESTAMP | YES | | |
-| last_synced_at | TIMESTAMP | NO | | |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| last_clinical_update_at | TIMESTAMPTZ | YES | | |
+| last_synced_at | TIMESTAMPTZ | NO | | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **Indexes:**
 - `bcp_patient_clinical_profile(mrn)`
@@ -120,12 +121,12 @@ Metadata for locally stored PDF documents. Binary content is on the filesystem, 
 | document_name | VARCHAR(255) | YES | | |
 | file_path | TEXT | NO | | Path on local filesystem |
 | mime_type | VARCHAR(100) | NO | application/pdf | |
-| document_datetime | TIMESTAMP | YES | | |
+| document_datetime | TIMESTAMPTZ | YES | | |
 | file_size | BIGINT | YES | | Bytes |
 | checksum | VARCHAR(255) | YES | | SHA-256 for dedup |
 | is_active | BOOLEAN | NO | true | |
-| last_synced_at | TIMESTAMP | NO | | |
-| created_at | TIMESTAMP | NO | now() | |
+| last_synced_at | TIMESTAMPTZ | NO | | |
+| created_at | TIMESTAMPTZ | NO | now() | |
 
 **Document types:** CLINICAL_SUMMARY, LAB_REPORT, RADIOLOGY_REPORT, MAR, NURSING_NOTE, DISCHARGE_SUMMARY, CONSENT, OTHER
 
@@ -157,20 +158,20 @@ Synced, print-ready 24-hour clinical summary per patient. Dedicated demographic/
 | ward_name | VARCHAR(100) | YES | | |
 | bed_number | VARCHAR(50) | YES | | |
 | consultant_name | VARCHAR(255) | YES | | |
-| admission_datetime | TIMESTAMP | YES | | |
-| visit_start_datetime | TIMESTAMP | YES | | |
+| admission_datetime | TIMESTAMPTZ | YES | | |
+| visit_start_datetime | TIMESTAMPTZ | YES | | |
 | clinical_summary | JSONB | YES | | Note summaries, vitals, labs, I/O chart, investigations, medications |
 | document_type | VARCHAR(100) | NO | | Reuses `document_type_enum` |
 | document_name | VARCHAR(255) | YES | | |
 | file_path | TEXT | NO | | |
 | mime_type | VARCHAR(100) | NO | application/pdf | |
-| document_datetime | TIMESTAMP | YES | | |
+| document_datetime | TIMESTAMPTZ | YES | | |
 | file_size | BIGINT | YES | | |
 | checksum | VARCHAR(255) | YES | | |
-| last_seen_in_source_at | TIMESTAMP | YES | | |
-| last_synced_at | TIMESTAMP | NO | | |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| last_seen_in_source_at | TIMESTAMPTZ | YES | | |
+| last_synced_at | TIMESTAMPTZ | NO | | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **Indexes:**
 - `bcp_patient_clinical_summary(mrn)`
@@ -191,14 +192,14 @@ Tracks n8n sync health per component.
 | source_system | VARCHAR(100) | YES | | |
 | sync_component | VARCHAR(100) | NO | | See enum below |
 | sync_status | VARCHAR(30) | NO | | See enum below |
-| last_successful_sync_at | TIMESTAMP | YES | | |
-| last_attempt_at | TIMESTAMP | YES | | |
+| last_successful_sync_at | TIMESTAMPTZ | YES | | |
+| last_attempt_at | TIMESTAMPTZ | YES | | |
 | records_processed | BIGINT | NO | 0 | |
 | records_failed | BIGINT | NO | 0 | |
 | sync_cursor | VARCHAR(255) | YES | | Bookmark for incremental sync |
 | error_message | TEXT | YES | | |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **sync_component values:** ACTIVE_PATIENT, CLINICAL_PROFILE, PDF_DOCUMENT
 
@@ -226,7 +227,7 @@ Immutable audit trail for all user activity.
 | user_role | VARCHAR(100) | YES | | |
 | device_id | VARCHAR(255) | YES | | |
 | ip_address | VARCHAR(100) | YES | | |
-| event_timestamp | TIMESTAMP | NO | now() | |
+| event_timestamp | TIMESTAMPTZ | NO | now() | |
 | additional_data | JSONB | YES | | |
 
 **event_type values:** LOGIN_SUCCESS, LOGIN_FAILED, PATIENT_SEARCHED, PATIENT_VIEWED, PDF_VIEWED, LOGOUT
@@ -251,9 +252,9 @@ Local login users for the BCP application.
 | email | VARCHAR(255) | YES | | |
 | mobile_number | VARCHAR(30) | YES | | |
 | is_active | BOOLEAN | NO | true | |
-| last_login_at | TIMESTAMP | YES | | |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| last_login_at | TIMESTAMPTZ | YES | | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **Constraints:**
 - UNIQUE: `(tenant_id, username)`
@@ -274,8 +275,8 @@ Role master table.
 | role_code | VARCHAR(50) | NO | | DOCTOR, NURSE, ADMIN |
 | role_name | VARCHAR(100) | NO | | |
 | is_active | BOOLEAN | NO | true | |
-| created_at | TIMESTAMP | NO | now() | |
-| updated_at | TIMESTAMP | NO | now() | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
 
 **Constraints:**
 - UNIQUE: `(tenant_id, role_code)`
@@ -297,7 +298,7 @@ User-role mapping (many-to-many).
 | tenant_id | VARCHAR(100) | NO | | |
 | user_id | BIGINT | NO | | FK → bcp_user(id) |
 | role_id | BIGINT | NO | | FK → bcp_role(id) |
-| created_at | TIMESTAMP | NO | now() | |
+| created_at | TIMESTAMPTZ | NO | now() | |
 
 **Constraints:**
 - FK: `user_id` REFERENCES `bcp_user(id)`
