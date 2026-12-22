@@ -77,6 +77,14 @@ enum BcpNoteType {
   @@map("bcp_note_type_enum")
 }
 
+enum InvestigationCategory {
+  LAB
+  RAD
+  OTHER
+
+  @@map("investigation_category_enum")
+}
+
 // ─── bcp_active_patient ──────────────────────────────────────────────────────
 
 model BcpActivePatient {
@@ -334,10 +342,40 @@ model BcpClinicalNote {
   authorUsername String      @map("author_username") @db.VarChar(100)
   authorFullName String?     @map("author_full_name") @db.VarChar(255)
   authorRole     String      @map("author_role") @db.VarChar(50)
+  // Set by n8n Step 5 for notes synced from the HIS (e.g. 'ATHMA'); NULL for
+  // BCP notes written through the API.
+  source         String?     @db.VarChar(50)
+  // When the note was written in the HIS (n8n Step 5). NULL for BCP notes,
+  // whose authoring time is created_at.
+  recordedAt     DateTime?   @map("recorded_at") @db.Timestamptz(6)
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([tenantId, mrn], name: "idx_clinical_note_tenant_mrn")
   @@index([tenantId, mrn, noteType], name: "idx_clinical_note_tenant_mrn_type")
   @@index([createdAt], name: "idx_clinical_note_created_at")
   @@map("bcp_clinical_note")
+}
+
+// ─── bcp_patient_investigation_result ────────────────────────────────────────
+// Synced by n8n Step 7 (one row per HIS result payload); read by Steps 10/11
+// to build the clinical summary. Read-only for the API.
+
+model BcpPatientInvestigationResult {
+  id           BigInt                @id @default(autoincrement())
+  tenantId     String                @map("tenant_id") @db.VarChar(100)
+  sourceSystem String                @map("source_system") @db.VarChar(100)
+  patientId    String?               @map("patient_id") @db.VarChar(100)
+  mrn          String                @db.VarChar(50)
+  uhid         String?               @db.VarChar(50)
+  encounterId  String?               @map("encounter_id") @db.VarChar(100)
+  visitNumber  String?               @map("visit_number") @db.VarChar(50)
+  category     InvestigationCategory
+  resultData   Json                  @map("result_data")
+  lastSyncedAt DateTime              @map("last_synced_at") @db.Timestamptz(6)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, mrn], name: "idx_investigation_result_tenant_mrn")
+  @@index([encounterId], name: "idx_investigation_result_encounter_id")
+  @@map("bcp_patient_investigation_result")
 }

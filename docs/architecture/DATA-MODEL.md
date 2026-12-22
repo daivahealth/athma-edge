@@ -136,6 +136,32 @@ Metadata for locally stored PDF documents. Binary content is on the filesystem, 
 
 ---
 
+### bcp_patient_investigation_result
+
+Raw investigation results synced from the HIS by n8n Step 7, one row per result payload. Steps 10 and 11 read it by `mrn` to build the clinical summary. The API does not read or write this table.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| id | BIGSERIAL | NO | auto | PK |
+| tenant_id | VARCHAR(100) | NO | | |
+| source_system | VARCHAR(100) | NO | | |
+| patient_id | VARCHAR(100) | YES | | |
+| mrn | VARCHAR(50) | NO | | |
+| uhid | VARCHAR(50) | YES | | |
+| encounter_id | VARCHAR(100) | YES | | |
+| visit_number | VARCHAR(50) | YES | | |
+| category | investigation_category_enum | NO | | LAB, RAD, OTHER |
+| result_data | JSONB | NO | | HIS result payload, stored as received |
+| last_synced_at | TIMESTAMPTZ | NO | | |
+| created_at | TIMESTAMPTZ | NO | now() | |
+| updated_at | TIMESTAMPTZ | NO | now() | |
+
+**Indexes:**
+- `bcp_patient_investigation_result(tenant_id, mrn)`
+- `bcp_patient_investigation_result(encounter_id)`
+
+---
+
 ### bcp_patient_clinical_summary
 
 Synced, print-ready 24-hour clinical summary per patient. Dedicated demographic/encounter columns back the printed header; `clinical_summary` holds the rest (note summaries, vitals, labs, I/O, investigations, medications) as produced by the HIS sync pipeline.
@@ -305,6 +331,33 @@ User-role mapping (many-to-many).
 - FK: `role_id` REFERENCES `bcp_role(id)`
 - UNIQUE: `(tenant_id, user_id, role_id)`
 
+---
+
+### bcp_clinical_note
+
+Append-only clinical notes. BCP notes are written by the API. Notes from the HIS are written by n8n Step 5 and have `source` and `recorded_at` set.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| id | BIGSERIAL | NO | auto | PK |
+| tenant_id | VARCHAR(100) | NO | | |
+| mrn | VARCHAR(50) | NO | | |
+| encounter_id | VARCHAR(100) | YES | | |
+| visit_number | VARCHAR(50) | YES | | |
+| note_type | bcp_note_type_enum | NO | | ORDER, MEDICATION, INVESTIGATION, PROGRESS, ASSESSMENT, NURSING, HANDOVER, INCIDENT, COMMUNICATION, OTHER |
+| content | TEXT | NO | | Free text |
+| author_username | VARCHAR(100) | NO | | |
+| author_full_name | VARCHAR(255) | YES | | |
+| author_role | VARCHAR(50) | NO | | |
+| source | VARCHAR(50) | YES | | Set for HIS-synced notes (e.g. `ATHMA`); NULL for BCP notes |
+| recorded_at | TIMESTAMPTZ | YES | | When the note was written in the HIS; NULL for BCP notes |
+| created_at | TIMESTAMPTZ | NO | now() | |
+
+**Indexes:**
+- `bcp_clinical_note(tenant_id, mrn)`
+- `bcp_clinical_note(tenant_id, mrn, note_type)`
+- `bcp_clinical_note(created_at)`
+
 ## Entity Relationships
 
 ```
@@ -313,6 +366,8 @@ bcp_user ──1:N──▶ bcp_user_role ◀──N:1── bcp_role
 bcp_active_patient ──(mrn)──▶ bcp_patient_clinical_profile
 bcp_active_patient ──(mrn)──▶ bcp_patient_pdf_document
 bcp_active_patient ──(mrn)──▶ bcp_patient_clinical_summary
+bcp_active_patient ──(mrn)──▶ bcp_patient_investigation_result
+bcp_active_patient ──(mrn)──▶ bcp_clinical_note
 ```
 
 Clinical tables are joined by `mrn` (not FK) because they are independently synced by different n8n workflows.
