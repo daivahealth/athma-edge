@@ -153,6 +153,8 @@ model BcpPatientClinicalProfile {
   pendingInvestigations Json?     @map("pending_investigations")
   criticalResults       String?   @map("critical_results") @db.Text
   handoverNotes         String?   @map("handover_notes") @db.Text
+  // Hourly intake/output chart, written by n8n Step 9; read by Steps 10/11.
+  intakeOutputChart     Json?     @map("intake_output_chart")
   lastClinicalUpdateAt  DateTime? @map("last_clinical_update_at") @db.Timestamptz(6)
   lastSyncedAt          DateTime  @map("last_synced_at") @db.Timestamptz(6)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -378,4 +380,37 @@ model BcpPatientInvestigationResult {
   @@index([tenantId, mrn], name: "idx_investigation_result_tenant_mrn")
   @@index([encounterId], name: "idx_investigation_result_encounter_id")
   @@map("bcp_patient_investigation_result")
+}
+
+// ─── bcp_discharge_patient ───────────────────────────────────────────────────
+// Discharges pulled from the HIS by n8n Step 8 (which then marks the matching
+// bcp_active_patient row inactive). Column names mirror the HIS payload.
+// Read-only for the API.
+
+model BcpDischargePatient {
+  id              BigInt    @id @default(autoincrement())
+  // Nullable: n8n Step 8 does not set it yet.
+  tenantId        String?   @map("tenant_id") @db.VarChar(100)
+  patientId       String?   @map("patient_id") @db.VarChar(100)
+  mrn             String?   @db.VarChar(50)
+  patientName     String?   @map("patient_name") @db.VarChar(255)
+  mobileNumber    String?   @map("mobile_number") @db.VarChar(30)
+  age             Int?
+  gender          String?   @db.VarChar(20)
+  birthDate       DateTime? @map("birth_date") @db.Date
+  admissionDate   DateTime? @map("admission_date") @db.Timestamptz(6)
+  admissionType   String?   @map("admission_type") @db.VarChar(50)
+  visitNumber     String?   @map("visit_number") @db.VarChar(50)
+  visitDate       DateTime? @map("visit_date") @db.Timestamptz(6)
+  consultantId    String?   @map("consultant_id") @db.VarChar(100)
+  consultantName  String?   @map("consultant_name") @db.VarChar(255)
+  unit            String?   @db.VarChar(100)
+  ward            String?   @db.VarChar(100)
+  dischargeDate   DateTime? @map("discharge_date") @db.Timestamptz(6)
+  encounterNumber String?   @map("encounter_number") @db.VarChar(100)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([mrn], name: "idx_discharge_patient_mrn")
+  @@index([encounterNumber], name: "idx_discharge_patient_encounter_number")
+  @@map("bcp_discharge_patient")
 }

@@ -92,6 +92,7 @@ Lean clinical continuity profile per patient. Not a full EMR — just enough for
 | pending_investigations | JSONB | YES | | |
 | critical_results | TEXT | YES | | |
 | handover_notes | TEXT | YES | | |
+| intake_output_chart | JSONB | YES | | Hourly intake/output chart (n8n Step 9); read by the clinical-summary workflows |
 | last_clinical_update_at | TIMESTAMPTZ | YES | | |
 | last_synced_at | TIMESTAMPTZ | NO | | |
 | created_at | TIMESTAMPTZ | NO | now() | |
@@ -159,6 +160,39 @@ Raw investigation results synced from the HIS by n8n Step 7, one row per result 
 **Indexes:**
 - `bcp_patient_investigation_result(tenant_id, mrn)`
 - `bcp_patient_investigation_result(encounter_id)`
+
+---
+
+### bcp_discharge_patient
+
+Discharges pulled from the HIS by n8n Step 8. Step 8 then marks the matching `bcp_active_patient` row inactive. Column names follow the HIS payload, so they differ from `bcp_active_patient` (for example `encounter_number`, `unit`, `ward`). The API does not read or write this table.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| id | BIGSERIAL | NO | auto | PK |
+| tenant_id | VARCHAR(100) | YES | | Not yet set by Step 8 |
+| patient_id | VARCHAR(100) | YES | | External patient ID |
+| mrn | VARCHAR(50) | YES | | |
+| patient_name | VARCHAR(255) | YES | | |
+| mobile_number | VARCHAR(30) | YES | | |
+| age | INTEGER | YES | | |
+| gender | VARCHAR(20) | YES | | |
+| birth_date | DATE | YES | | |
+| admission_date | TIMESTAMPTZ | YES | | |
+| admission_type | VARCHAR(50) | YES | | |
+| visit_number | VARCHAR(50) | YES | | |
+| visit_date | TIMESTAMPTZ | YES | | |
+| consultant_id | VARCHAR(100) | YES | | External consultant ID |
+| consultant_name | VARCHAR(255) | YES | | |
+| unit | VARCHAR(100) | YES | | |
+| ward | VARCHAR(100) | YES | | |
+| discharge_date | TIMESTAMPTZ | YES | | |
+| encounter_number | VARCHAR(100) | YES | | HIS encounter ID |
+| created_at | TIMESTAMPTZ | NO | now() | |
+
+**Indexes:**
+- `bcp_discharge_patient(mrn)`
+- `bcp_discharge_patient(encounter_number)`
 
 ---
 
@@ -368,6 +402,7 @@ bcp_active_patient ──(mrn)──▶ bcp_patient_pdf_document
 bcp_active_patient ──(mrn)──▶ bcp_patient_clinical_summary
 bcp_active_patient ──(mrn)──▶ bcp_patient_investigation_result
 bcp_active_patient ──(mrn)──▶ bcp_clinical_note
+bcp_active_patient ──(encounter_id = encounter_number)──▶ bcp_discharge_patient
 ```
 
 Clinical tables are joined by `mrn` (not FK) because they are independently synced by different n8n workflows.
