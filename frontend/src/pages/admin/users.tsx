@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Loader2 } from 'lucide-react';
 import { useRoleGuard } from '@/hooks/use-auth-guard';
-import { useUsers } from '@/modules/admin/hooks';
+import { useUsers, useRoles } from '@/modules/admin/hooks';
 import { adminService } from '@/modules/admin/services';
-import { ROLES } from '@/lib/utils/constants';
 import { formatDateTime } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,8 +17,10 @@ export default function UserManagementPage() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', fullName: '', email: '' });
-  const [roleDialogUser, setRoleDialogUser] = useState<{ id: number; username: string; roleCodes: string[] } | null>(null);
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
+  const [roleDialogUser, setRoleDialogUser] = useState<{ id: number; username: string } | null>(null);
+  const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
+  const { data: rolesData, isLoading: rolesLoading } = useRoles(hasAccess);
+  const availableRoles = Array.isArray(rolesData?.data) ? rolesData.data : [];
 
   const createMutation = useMutation({
     mutationFn: adminService.createUser,
@@ -31,8 +32,8 @@ export default function UserManagementPage() {
   });
 
   const rolesMutation = useMutation({
-    mutationFn: ({ id, roleCodes }: { id: number; roleCodes: string[] }) =>
-      adminService.assignRoles(id, { roleCodes }),
+    mutationFn: ({ id, roleIds }: { id: number; roleIds: number[] }) =>
+      adminService.assignRoles(id, { roleIds }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setRoleDialogUser(null);
@@ -100,7 +101,7 @@ export default function UserManagementPage() {
               </thead>
               <tbody>
                 {(Array.isArray(data?.data) ? data.data : []).map((user) => {
-                  const roleCodes = user.roles.map((r: any) => typeof r === 'string' ? r : r.roleCode);
+                  const roleCodes = user.roles.map((r) => r.roleCode);
                   return (
                     <tr key={user.id} className="border-b last:border-0 transition-colors hover:bg-muted/40">
                       <td className="px-4 py-3 font-medium">{user.username}</td>
@@ -124,8 +125,9 @@ export default function UserManagementPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            setRoleDialogUser({ id: user.id, username: user.username, roleCodes });
-                            setSelectedRoles(roleCodes);
+                            rolesMutation.reset();
+                            setRoleDialogUser({ id: user.id, username: user.username });
+                            setSelectedRoleIds(user.roles.map((r) => r.id));
                           }}
                         >
                           Roles
@@ -146,32 +148,49 @@ export default function UserManagementPage() {
             <DialogTitle>Assign Roles — {roleDialogUser?.username}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            {ROLES.map((role) => (
-              <label key={role} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={selectedRoles.includes(role)}
-                  onChange={(e) =>
-                    setSelectedRoles((prev) =>
-                      e.target.checked ? [...prev, role] : prev.filter((r) => r !== role),
-                    )
-                  }
-                  className="rounded"
-                />
-                <span className="text-sm">{role}</span>
-              </label>
-            ))}
+            {rolesLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : availableRoles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No active roles are configured for this site.</p>
+            ) : (
+              availableRoles.map((role) => (
+                <label key={role.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedRoleIds.includes(role.id)}
+                    onChange={(e) =>
+                      setSelectedRoleIds((prev) =>
+                        e.target.checked ? [...prev, role.id] : prev.filter((id) => id !== role.id),
+                      )
+                    }
+                    className="rounded"
+                  />
+                  <span className="text-sm">{role.roleName}</span>
+                  <span className="text-xs text-muted-foreground">({role.roleCode})</span>
+                </label>
+              ))
+            )}
+            {selectedRoleIds.length === 0 && !rolesLoading && availableRoles.length > 0 && (
+              <p className="text-xs text-muted-foreground">Select at least one role.</p>
+            )}
             <Button
               className="w-full"
-              disabled={rolesMutation.isPending}
+              disabled={rolesMutation.isPending || selectedRoleIds.length === 0}
               onClick={() => {
                 if (roleDialogUser) {
-                  rolesMutation.mutate({ id: roleDialogUser.id, roleCodes: selectedRoles });
+                  rolesMutation.mutate({ id: roleDialogUser.id, roleIds: selectedRoleIds });
                 }
               }}
             >
               {rolesMutation.isPending ? 'Saving...' : 'Save Roles'}
             </Button>
+            {rolesMutation.isError && (
+              <p className="text-sm text-destructive">
+                {(rolesMutation.error as any)?.response?.data?.message || 'Failed to save roles'}
+              </p>
+            )}
           </div>
         </DialogContent>
       </Dialog>

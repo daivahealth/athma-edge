@@ -9,6 +9,14 @@ export function useUsers() {
   });
 }
 
+export function useRoles(enabled = true) {
+  return useQuery({
+    queryKey: ['roles'],
+    queryFn: adminService.getRoles,
+    enabled,
+  });
+}
+
 export function useAuditLog(params: AuditQueryParams) {
   return useQuery({
     queryKey: ['audit', params],

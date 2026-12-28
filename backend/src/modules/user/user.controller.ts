@@ -21,6 +21,11 @@ export class UserController {
     return { data: await this.userService.findAll(req.user.tenantId) };
   }
 
+  @Get('roles')
+  async findRoles(@Req() req: any) {
+    return { data: await this.userService.findRoles(req.user.tenantId) };
+  }
+
   @Patch(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,

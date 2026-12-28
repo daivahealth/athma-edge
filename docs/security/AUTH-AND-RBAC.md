@@ -69,6 +69,7 @@ A user can have multiple roles (many-to-many via `bcp_user_role`).
 | PATCH /api/bcp/patients/:mrn/demographics | Yes | Yes | Yes |
 | POST /api/users | No | No | Yes |
 | GET /api/users | No | No | Yes |
+| GET /api/users/roles | No | No | Yes |
 | PATCH /api/users/:id | No | No | Yes |
 | POST /api/users/:id/roles | No | No | Yes |
 | GET /api/bcp/sync/status | No | No | Yes |

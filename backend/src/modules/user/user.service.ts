@@ -32,6 +32,17 @@ export class UserService {
     return users.map(this.formatUser);
   }
 
+  // Active roles for this tenant: the ids the role-assignment dialog sends back
+  // to assignRoles().
+  async findRoles(tenantId: string) {
+    const roles = await this.prisma.bcpRole.findMany({
+      where: { tenantId, isActive: true },
+      select: { id: true, roleCode: true, roleName: true },
+      orderBy: { roleCode: 'asc' },
+    });
+    return roles.map((r) => ({ id: Number(r.id), roleCode: r.roleCode, roleName: r.roleName }));
+  }
+
   async update(id: number, dto: UpdateUserDto, tenantId: string) {
     const user = await this.prisma.bcpUser.findFirst({
       where: { id: BigInt(id), tenantId },

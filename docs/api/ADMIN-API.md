@@ -68,6 +68,27 @@ List all users for the tenant.
 
 ---
 
+### GET /api/users/roles
+
+**Auth:** Required
+**Roles:** ADMIN
+
+List the active roles for the caller's tenant. The `id` values are what `POST /api/users/:id/roles` expects in `roleIds`.
+
+#### Response (200)
+
+```json
+{
+  "data": [
+    {"id": 3, "roleCode": "ADMIN", "roleName": "Administrator"},
+    {"id": 1, "roleCode": "DOCTOR", "roleName": "Doctor"},
+    {"id": 2, "roleCode": "NURSE", "roleName": "Nurse"}
+  ]
+}
+```
+
+---
+
 ### PATCH /api/users/:id
 
 **Auth:** Required
@@ -95,7 +116,7 @@ Returns updated user object.
 **Auth:** Required
 **Roles:** ADMIN
 
-Assign roles to a user.
+Replace a user's roles with the given set. `roleIds` must be non-empty and must all be active roles of the caller's tenant (see `GET /api/users/roles`); otherwise the request fails with 400 and no roles change.
 
 #### Request
 

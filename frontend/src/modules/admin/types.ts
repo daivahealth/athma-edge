@@ -29,7 +29,7 @@ export interface UpdateUserRequest {
 }
 
 export interface AssignRolesRequest {
-  roleCodes: string[];
+  roleIds: number[];
 }
 
 export interface AuditEntry {
